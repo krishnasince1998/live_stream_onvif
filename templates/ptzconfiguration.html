@@ -1,0 +1,374 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Fensense Live Stream</title>
+    <!-- <link rel="icon" href="/icons/a1fence.ico" type="image/x-icon"> -->
+    <style>
+        body {
+            font-family: Times New Roman, Serif;
+        }
+
+        .container {
+            display: flex;
+            justify-content: center;
+            align-items: flex-start;
+            height: 100vh;
+            padding: 10px;
+        }
+
+        .right {
+            width: 80%;
+            padding: 20px;
+            box-sizing: border-box;
+        }
+
+        .form-container {
+            display: flex;
+            flex-wrap: nowrap;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .form-group {
+            display: flex;
+            align-items: center;
+            margin-bottom: 0;
+        }
+
+        .form-group label {
+            margin-right: 5px;
+        }
+
+        .form-group input {
+            flex: 1;
+            margin: 5px;
+            margin-right: 0px;
+            margin-left: 8px;
+            padding: 4px;
+            width: 45%;
+            background-color: whitesmoke;
+            border: 1.5px solid black;
+            box-sizing: border-box;
+        }
+
+        .texwidth {
+            width: 100px;
+        }
+
+        .video-container {
+            margin-top: 20px;
+            text-align: center;
+        }
+
+        #liveStream {
+            width: 800px;
+            height: 600px;
+            border: 2px solid black;
+        }
+
+        .ptz-controls {
+            position: relative;
+            display: inline-block;
+            margin-left: 75px;
+        }
+
+        .ptz-btn {
+            border: 2px solid #00ff00;
+            color: #00ff00;
+            background-color: transparent;
+            padding: 12px;
+            font-size: 20px;
+            cursor: pointer;
+        }
+
+        .ptz-btn:hover {
+            background-color: lightslategray;
+        }
+
+        .zoom-btn {
+            width: 50px;
+            height: 50px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        #loading-overlay {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0,0,0,0.7);
+            z-index: 9999;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .loading-spinner {
+            border: 5px solid #f3f3f3;
+            border-top: 5px solid #3498db;
+            border-radius: 50%;
+            width: 50px;
+            height: 50px;
+            animation: spin 1s linear infinite;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="right">
+            <div class="form-container" style="margin-top: 10px;">
+                <div class="form-group">
+                    <label for="camera-id">Camera Name*:</label>
+                    <input type="text" class="texwidth" id="camera-id" autocomplete="off" required>
+                </div>
+                <div class="form-group">
+                    <label for="ip_address" style="white-space: nowrap;">IP Address*:</label>
+                    <input type="text" class="texwidth" id="ipaddress" name="ipaddress">
+                </div>
+                <div class="form-group">
+                    <label for="username">User Name*:</label>
+                    <input type="text" class="texwidth" id="username" autocomplete="off">
+                </div>
+                <div class="form-group">
+                    <label for="password">Password*:</label>
+                    <input type="password" class="texwidth" id="password">
+                </div>
+            </div>
+
+            <div class="column">
+                <div class="form-group">
+                    <h2 style="word-wrap: normal;">Live Stream</h2>
+                </div>
+                <div style="display: flex; align-items: flex-start;">
+                    <div style="display: flex; flex-direction: column; gap: 10px; margin-right: 10px;">
+                        <button class="ptz-btn" onclick="startStream()">Live Stream</button>
+                    </div>
+
+                    <div style="position: relative; display: inline-block; margin-left: 75px;">
+                        <img id="liveStream" >
+                        <div style="position: absolute; top: 50px; left: 50%; transform: translateX(-50%);">
+                            <button class="ptz-btn" onmousedown="moveCamera('up')" onmouseup="stopCamera()">▲</button>
+                        </div>
+                        <div style="position: absolute; bottom: 50px; left: 50%; transform: translateX(-50%);">
+                            <button class="ptz-btn" onmousedown="moveCamera('down')" onmouseup="stopCamera()">▼</button>
+                        </div>
+                        <div style="position: absolute; top: 50%; left: 50px; transform: translateY(-50%);">
+                            <button class="ptz-btn" onmousedown="moveCamera('left')" onmouseup="stopCamera()">◄</button>
+                        </div>
+                        <div style="position: absolute; top: 50%; right: 50px; transform: translateY(-50%);">
+                            <button class="ptz-btn" onmousedown="moveCamera('right')" onmouseup="stopCamera()">►</button>
+                        </div>
+                        <div style="position: absolute; top: 50px; left: 20px;">
+                            <label style="color: #00ff00;">Zoom:</label>
+                        </div>
+                        <div style="position: absolute; top: 50px; left: 70px;">
+                            <button class="ptz-btn zoom-btn" onmousedown="moveCamera('zoom_in')" onmouseup="stopCamera()">＋</button>
+                        </div>
+                        <div style="position: absolute; top: 50px; left: 140px;">
+                            <button class="ptz-btn zoom-btn" onmousedown="moveCamera('zoom_out')" onmouseup="stopCamera()">−</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="loading-overlay">
+        <div class="loading-spinner"></div>
+    </div>
+
+    <script>
+        let isMoving = false;
+
+        function showLoading() {
+            document.getElementById('loading-overlay').style.display = 'flex';
+        }
+
+        function hideLoading() {
+            document.getElementById('loading-overlay').style.display = 'none';
+        }
+
+        function showError(message) {
+            alert(message);
+        }
+
+        function moveCamera(direction) {
+            if (isMoving) return;
+            
+            const ip = document.getElementById('ipaddress').value;
+            const username = document.getElementById('username').value;
+            const password = document.getElementById('password').value;
+
+            if (!ip || !username || !password) {
+                showError('Please enter all camera credentials');
+                return;
+            }
+
+            isMoving = true;
+            console.log(`Moving camera ${direction}`);
+
+            fetch('/api/camera_operations/move', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify({
+                    ip: ip,
+                    username: username,
+                    password: password,
+                    direction: direction,
+                    speed: 0.5
+                })
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.error) {
+                    showError(data.error);
+                }
+            })
+            .catch(error => {
+                console.error('Error:', error);
+                showError('Error moving camera');
+            });
+        }
+
+        function stopCamera() {
+            if (!isMoving) return;
+            
+            const ip = document.getElementById('ipaddress').value;
+            const username = document.getElementById('username').value;
+            const password = document.getElementById('password').value;
+
+            if (!ip || !username || !password) {
+                return;
+            }
+
+            console.log('Stopping camera');
+            isMoving = false;
+
+            fetch('/api/camera_operations/stop', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify({
+                    ip: ip,
+                    username: username,
+                    password: password
+                })
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.error) {
+                    showError(data.error);
+                }
+            })
+            .catch(error => {
+                console.error('Error:', error);
+                showError('Error stopping camera');
+            });
+        }
+
+        function startStream() {
+            const ip = document.getElementById('ipaddress').value;
+            const username = document.getElementById('username').value;
+            const password = document.getElementById('password').value;
+
+            if (!ip || !username || !password) {
+                showError('Please enter all camera credentials');
+                return;
+            }
+
+            showLoading();
+            console.log('Starting stream');
+
+            fetch(`/api/camera_operations/check_stream_status?ip=${encodeURIComponent(ip)}`)
+                .then(response => response.json())
+                .then(data => {
+                    if (data.status === "active") {
+                        showError("Camera stream is already running. Please close the running stream before starting a new one.");
+                        hideLoading();
+                    } else {
+                        const streamUrl = `/api/camera_operations/video_feed?ip=${encodeURIComponent(ip)}` +
+                            `&username=${encodeURIComponent(username)}` +
+                            `&password=${encodeURIComponent(password)}`;
+                        
+                        const videoElement = document.getElementById('liveStream');
+                        videoElement.src = streamUrl;
+                        videoElement.style.display = 'block';
+                        hideLoading();
+                    }
+                })
+                .catch(error => {
+                    console.error('Error:', error);
+                    hideLoading();
+                    showError('Error starting stream');
+                });
+        }
+
+        // Add keyboard controls
+        document.addEventListener('keydown', function(event) {
+            if (isMoving) return;
+            
+            const ip = document.getElementById('ipaddress').value;
+            const username = document.getElementById('username').value;
+            const password = document.getElementById('password').value;
+
+            if (!ip || !username || !password) {
+                return;
+            }
+
+            switch(event.key) {
+                case 'ArrowUp':
+                    moveCamera('up');
+                    break;
+                case 'ArrowDown':
+                    moveCamera('down');
+                    break;
+                case 'ArrowLeft':
+                    moveCamera('left');
+                    break;
+                case 'ArrowRight':
+                    moveCamera('right');
+                    break;
+                case '+':
+                    moveCamera('zoom_in');
+                    break;
+                case '-':
+                    moveCamera('zoom_out');
+                    break;
+            }
+        });
+
+        document.addEventListener('keyup', function(event) {
+            if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', '+', '-'].includes(event.key)) {
+                stopCamera();
+            }
+        });
+
+        // Add touch event handlers for mobile devices
+        document.querySelectorAll('.ptz-btn').forEach(button => {
+            button.addEventListener('touchstart', function(e) {
+                e.preventDefault();
+                const direction = this.getAttribute('data-direction');
+                moveCamera(direction);
+            });
+
+            button.addEventListener('touchend', function(e) {
+                e.preventDefault();
+                stopCamera();
+            });
+        });
+    </script>
+</body>
+</html> 
